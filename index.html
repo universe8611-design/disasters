@@ -1,0 +1,1118 @@
+```html
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>11v11 災難足球</title>
+<style>
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    -webkit-tap-highlight-color: transparent;
+  }
+  html, body {
+    width: 100%;
+    height: 100dvh;
+    overflow: hidden;
+    background: #0b1120;
+    color: #ffffff;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans TC", sans-serif;
+    display: flex;
+    flex-direction: column;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  /* 頂部計分板：固定高度 44px */
+  .topbar {
+    height: 44px;
+    flex-shrink: 0;
+    background: #0f172a;
+    border-bottom: 1px solid #1e293b;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 12px;
+    font-size: 14px;
+    gap: 8px;
+    overflow-x: auto;
+    white-space: nowrap;
+  }
+  .title {
+    font-weight: 800;
+    color: #38bdf8;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .scoreboard {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: #1e293b;
+    padding: 4px 12px;
+    border-radius: 999px;
+    font-weight: 700;
+    flex-shrink: 0;
+  }
+  .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    display: inline-block;
+    vertical-align: middle;
+  }
+  .dot.blue { background: #3b82f6; }
+  .dot.red { background: #ef4444; }
+  .timer {
+    color: #94a3b8;
+    font-size: 12px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    padding: 0 4px;
+  }
+  .controls-right {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+  .status-pill {
+    background: #1e293b;
+    color: #fde047;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .mini-btn {
+    background: #334155;
+    color: #ffffff;
+    border: none;
+    border-radius: 8px;
+    padding: 5px 10px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .mini-btn.active {
+    background: #10b981;
+  }
+
+  /* 中間球場區域：自動撐滿剩餘高度 */
+  .field-wrap {
+    flex: 1;
+    min-height: 0;
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 6px;
+    overflow: hidden;
+  }
+  canvas {
+    max-width: 100%;
+    max-height: 100%;
+    aspect-ratio: 16 / 9;
+    background: #15803d;
+    border-radius: 8px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+    display: block;
+    touch-action: none;
+  }
+
+  /* 觸控操作層 */
+  .touch-layer {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+  .joystick-base {
+    position: absolute;
+    left: 18px;
+    bottom: 14px;
+    width: 96px;
+    height: 96px;
+    border-radius: 50%;
+    background: rgba(15, 23, 42, 0.45);
+    border: 2px solid rgba(255, 255, 255, 0.3);
+    pointer-events: auto;
+    touch-action: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .joystick-knob {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.85);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
+    pointer-events: none;
+  }
+  .action-group {
+    position: absolute;
+    right: 18px;
+    bottom: 14px;
+    display: flex;
+    align-items: flex-end;
+    gap: 12px;
+    pointer-events: auto;
+  }
+  .act-btn {
+    border: 2px solid rgba(255, 255, 255, 0.5);
+    border-radius: 50%;
+    color: #ffffff;
+    font-weight: 700;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    touch-action: none;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+    line-height: 1.15;
+  }
+  .act-btn.switch {
+    width: 58px;
+    height: 58px;
+    background: rgba(37, 99, 235, 0.88);
+    font-size: 12px;
+  }
+  .act-btn.kick {
+    width: 78px;
+    height: 78px;
+    background: rgba(16, 185, 129, 0.92);
+    font-size: 15px;
+  }
+  .act-btn:active {
+    transform: scale(0.92);
+  }
+
+  /* 底部災難按鈕列：固定高度 56px，支援橫向滑動 */
+  .disaster-bar {
+    height: 56px;
+    flex-shrink: 0;
+    background: #0f172a;
+    border-top: 1px solid #1e293b;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 0 10px;
+    overflow-x: auto;
+    white-space: nowrap;
+    -webkit-overflow-scrolling: touch;
+  }
+  .disaster-bar::-webkit-scrollbar { height: 4px; }
+  .disaster-bar::-webkit-scrollbar-thumb { background: #334155; border-radius: 4px; }
+  .d-btn {
+    flex-shrink: 0;
+    background: #1e293b;
+    color: #f8fafc;
+    border: 1px solid #334155;
+    border-radius: 10px;
+    padding: 8px 12px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: transform 0.1s, background 0.15s;
+  }
+  .d-btn:hover { background: #334155; }
+  .d-btn:active { transform: scale(0.95); }
+  .d-btn.active {
+    background: #dc2626;
+    border-color: #f87171;
+    box-shadow: 0 0 10px rgba(239, 68, 68, 0.65);
+  }
+</style>
+</head>
+<body>
+
+<!-- 頂部計分板 -->
+<div class="topbar">
+  <div class="title">⚽ 11v11 災難足球</div>
+  <div class="scoreboard">
+    <span><i class="dot blue"></i> 藍隊 <span id="scoreBlue">0</span></span>
+    <span class="timer" id="matchTimer">00:00</span>
+    <span><span id="scoreRed">0</span> 紅隊 <i class="dot red"></i></span>
+  </div>
+  <div class="controls-right">
+    <div class="status-pill" id="weatherStatus">☀️ 天氣晴朗</div>
+    <button class="mini-btn" id="autoBtn" type="button">自動隨機: 關</button>
+    <button class="mini-btn" id="clearBtn" type="button">清除</button>
+  </div>
+</div>
+
+<!-- 中間球場區域 -->
+<div class="field-wrap">
+  <canvas id="game" width="960" height="540"></canvas>
+  <div class="touch-layer">
+    <div class="joystick-base" id="joyBase">
+      <div class="joystick-knob" id="joyKnob"></div>
+    </div>
+    <div class="action-group">
+      <button class="act-btn switch" id="switchBtn" type="button">⇄<br>換人</button>
+      <button class="act-btn kick" id="kickBtn" type="button">踢球</button>
+    </div>
+  </div>
+</div>
+
+<!-- 底部 9 顆災難按鈕列 -->
+<div class="disaster-bar" id="disasterBar">
+  <button class="d-btn" type="button" data-type="BLIZZARD">❄️ 暴風雪</button>
+  <button class="d-btn" type="button" data-type="TORNADO">🌪️ 龍捲風</button>
+  <button class="d-btn" type="button" data-type="GALE_17">💨 17級大風</button>
+  <button class="d-btn" type="button" data-type="HEAVY_RAIN">🌧️ 特大豪雨</button>
+  <button class="d-btn" type="button" data-type="LIGHTNING">⚡ 打雷閃電</button>
+  <button class="d-btn" type="button" data-type="EARTHQUAKE">🌋 7級地震</button>
+  <button class="d-btn" type="button" data-type="FIRE">🔥 球場起火</button>
+  <button class="d-btn" type="button" data-type="HIGH_TIDE">🌊 大漲潮</button>
+  <button class="d-btn" type="button" data-type="FAULT_LINE">🧱 斷層裂開</button>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  const canvas = document.getElementById('game');
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width;
+  const H = canvas.height;
+  const FAULT_WIDTH = 48;
+  const FAULT_HALF = FAULT_WIDTH / 2;
+
+  const scoreBlueEl = document.getElementById('scoreBlue');
+  const scoreRedEl = document.getElementById('scoreRed');
+  const timerEl = document.getElementById('matchTimer');
+  const statusEl = document.getElementById('weatherStatus');
+  const autoBtn = document.getElementById('autoBtn');
+  const clearBtn = document.getElementById('clearBtn');
+  const disasterBtns = document.querySelectorAll('.d-btn');
+
+  let scoreBlue = 0;
+  let scoreRed = 0;
+  let matchSeconds = 0;
+  let autoMode = false;
+  let autoCooldown = 6;
+  let currentDisaster = null;
+  let disasterTimer = 0;
+  let shakeX = 0;
+  let shakeY = 0;
+  let flashAlpha = 0;
+  let tideLevel = 0;
+  let wavePhase = 0;
+  let windDir = 1;
+  let particles = [];
+  let cracks = [];
+  let bolt = null;
+
+  const NAMES = {
+    BLIZZARD: '❄️ 暴風雪來襲！',
+    TORNADO: '🌪️ 雙龍捲風！',
+    GALE_17: '💨 17級狂風！',
+    HEAVY_RAIN: '🌧️ 特大豪雨！',
+    LIGHTNING: '⚡ 雷電警告！',
+    EARTHQUAKE: '🌋 7級強震！',
+    FIRE: '🔥 球場起火！',
+    HIGH_TIDE: '🌊 海邊大漲潮！',
+    FAULT_LINE: '🧱 斷層裂成兩半！'
+  };
+
+  // 特大豪雨：5 個大型深藍積水區
+  const puddles = [
+    { x: W * 0.28, y: H * 0.32, r: 62 },
+    { x: W * 0.50, y: H * 0.50, r: 74 },
+    { x: W * 0.72, y: H * 0.68, r: 62 },
+    { x: W * 0.35, y: H * 0.74, r: 52 },
+    { x: W * 0.65, y: H * 0.26, r: 52 }
+  ];
+
+  // 球場起火：5 處大型跳動火焰
+  const fires = [
+    { x: W * 0.25, y: H * 0.30, r: 36 },
+    { x: W * 0.50, y: H * 0.25, r: 38 },
+    { x: W * 0.75, y: H * 0.35, r: 36 },
+    { x: W * 0.32, y: H * 0.75, r: 36 },
+    { x: W * 0.68, y: H * 0.72, r: 38 }
+  ];
+
+  // 龍捲風：2 顆高速旋轉移動的漏斗風柱
+  const tornadoes = [
+    { x: W * 0.35, y: H * 0.45, vx: 130, vy: 95, angle: 0 },
+    { x: W * 0.65, y: H * 0.55, vx: -115, vy: -105, angle: Math.PI }
+  ];
+
+  // 龍捲風飛舞碎屑粒子
+  const tornadoDebris = [];
+  for (let i = 0; i < 36; i++) {
+    tornadoDebris.push({
+      tIdx: i % 2,
+      ang: Math.random() * Math.PI * 2,
+      dist: 18 + Math.random() * 68,
+      height: Math.random() * 95,
+      speed: 5 + Math.random() * 6,
+      size: 2 + Math.random() * 3.5,
+      color: i % 3 === 0 ? '#4ade80' : (i % 3 === 1 ? '#e2e8f0' : '#94a3b8')
+    });
+  }
+
+  const ball = {
+    x: W / 2,
+    y: H / 2,
+    vx: 0,
+    vy: 0,
+    r: 8,
+    fireTime: 0,
+    elecTime: 0
+  };
+
+  let players = [];
+  let activeIdx = 9;
+
+  // 建立 4-3-3 陣型（單隊 11 人）
+  function makeFormation(team) {
+    const isBlue = team === 'blue';
+    const fx = function (x) {
+      return isBlue ? x * W : (1 - x) * W;
+    };
+    const pts = [
+      [0.05, 0.50],
+      [0.18, 0.20], [0.18, 0.40], [0.18, 0.60], [0.18, 0.80],
+      [0.34, 0.26], [0.34, 0.50], [0.34, 0.74],
+      [0.44, 0.25], [0.46, 0.50], [0.44, 0.75]
+    ];
+    return pts.map(function (p, i) {
+      return {
+        team: team,
+        num: i + 1,
+        isGK: i === 0,
+        homeX: fx(p[0]),
+        homeY: p[1] * H,
+        x: fx(p[0]),
+        y: p[1] * H,
+        vx: 0,
+        vy: 0,
+        r: 12,
+        stun: 0
+      };
+    });
+  }
+
+  function resetPositions() {
+    players = makeFormation('blue').concat(makeFormation('red'));
+    activeIdx = 9;
+    ball.x = W / 2;
+    ball.y = H / 2;
+    ball.vx = 0;
+    ball.vy = 0;
+    ball.fireTime = 0;
+    ball.elecTime = 0;
+  }
+  resetPositions();
+
+  // 斷層實體阻擋：防止球員走進或穿過裂縫
+  function resolvePlayerFaultCollision(p, pushImpulse) {
+    const center = W / 2;
+    const leftEdge = center - FAULT_HALF - p.r;
+    const rightEdge = center + FAULT_HALF + p.r;
+
+    if (p.x > leftEdge && p.x < rightEdge) {
+      const goLeft = p.x < center ? true : (p.x > center ? false : p.team === 'blue');
+      if (goLeft) {
+        p.x = leftEdge;
+        if (p.vx > 0) p.vx = 0;
+        if (pushImpulse) p.vx -= 120;
+      } else {
+        p.x = rightEdge;
+        if (p.vx < 0) p.vx = 0;
+        if (pushImpulse) p.vx += 120;
+      }
+    }
+  }
+
+  // 觸發或清除災難
+  function setDisaster(type, duration) {
+    currentDisaster = type;
+    disasterTimer = duration || 12;
+    particles = [];
+    cracks = [];
+    tideLevel = 0;
+    bolt = null;
+    shakeX = 0;
+    shakeY = 0;
+    windDir = Math.random() > 0.5 ? 1 : -1;
+
+    disasterBtns.forEach(function (b) {
+      b.classList.toggle('active', b.dataset.type === type);
+    });
+
+    if (!type) {
+      statusEl.textContent = '☀️ 天氣晴朗';
+      return;
+    }
+    statusEl.textContent = NAMES[type];
+
+    if (type === 'BLIZZARD' || type === 'HEAVY_RAIN') {
+      const count = type === 'BLIZZARD' ? 180 : 170;
+      for (let i = 0; i < count; i++) {
+        particles.push({
+          x: Math.random() * W,
+          y: Math.random() * H,
+          s: type === 'BLIZZARD' ? 110 + Math.random() * 130 : 420 + Math.random() * 220,
+          r: type === 'BLIZZARD' ? 2 + Math.random() * 4 : 1.5
+        });
+      }
+    } else if (type === 'EARTHQUAKE') {
+      for (let i = 0; i < 6; i++) {
+        cracks.push({
+          x: 90 + Math.random() * (W - 180),
+          y: 70 + Math.random() * (H - 140),
+          len: 50 + Math.random() * 80,
+          ang: Math.random() * Math.PI
+        });
+      }
+    } else if (type === 'FAULT_LINE') {
+      for (let i = 0; i < players.length; i++) {
+        resolvePlayerFaultCollision(players[i], true);
+      }
+      if (Math.abs(ball.x - W / 2) < FAULT_HALF + ball.r) {
+        ball.x = Math.random() > 0.5 ? W * 0.25 : W * 0.75;
+        ball.y = H / 2;
+        ball.vx = 0;
+        ball.vy = 0;
+      }
+    }
+  }
+
+  disasterBtns.forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      setDisaster(btn.dataset.type, 12);
+    });
+  });
+
+  clearBtn.addEventListener('click', function () {
+    setDisaster(null);
+  });
+
+  autoBtn.addEventListener('click', function () {
+    autoMode = !autoMode;
+    autoBtn.textContent = '自動隨機: ' + (autoMode ? '開' : '關');
+    autoBtn.classList.toggle('active', autoMode);
+  });
+
+  // 鍵盤與觸控控制
+  const keys = {};
+  const joyVec = { x: 0, y: 0 };
+
+  window.addEventListener('keydown', function (e) {
+    keys[e.code] = true;
+    if (e.code === 'Space') {
+      e.preventDefault();
+      doKick();
+    }
+    if (e.code === 'KeyQ' || e.code === 'KeyE' || e.code === 'Tab' || e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
+      e.preventDefault();
+      switchNearestPlayer();
+    }
+  });
+
+  window.addEventListener('keyup', function (e) {
+    keys[e.code] = false;
+  });
+
+  function switchNearestPlayer() {
+    let best = activeIdx;
+    let bestD = Infinity;
+    for (let i = 0; i < players.length; i++) {
+      const p = players[i];
+      if (p.team !== 'blue' || i === activeIdx) continue;
+      const d = Math.hypot(p.x - ball.x, p.y - ball.y);
+      if (d < bestD) {
+        bestD = d;
+        best = i;
+      }
+    }
+    activeIdx = best;
+  }
+
+  function doKick() {
+    const me = players[activeIdx];
+    if (!me || me.stun > 0) return;
+    const d = Math.hypot(ball.x - me.x, ball.y - me.y);
+    if (d < 36) {
+      const ang = Math.atan2(ball.y - me.y, ball.x - me.x);
+      const power = (ball.fireTime > 0 || ball.elecTime > 0) ? 580 : 420;
+      ball.vx = Math.cos(ang) * power;
+      ball.vy = Math.sin(ang) * power;
+    }
+  }
+
+  document.getElementById('switchBtn').addEventListener('click', switchNearestPlayer);
+  document.getElementById('kickBtn').addEventListener('click', doKick);
+
+  // 觸控虛擬搖桿
+  const joyBase = document.getElementById('joyBase');
+  const joyKnob = document.getElementById('joyKnob');
+  let joyTouchId = null;
+
+  function updateJoy(clientX, clientY) {
+    const rect = joyBase.getBoundingClientRect();
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2;
+    let dx = clientX - cx;
+    let dy = clientY - cy;
+    const maxR = 32;
+    const dist = Math.hypot(dx, dy);
+    if (dist > maxR) {
+      dx = (dx / dist) * maxR;
+      dy = (dy / dist) * maxR;
+    }
+    joyKnob.style.transform = 'translate(' + dx + 'px, ' + dy + 'px)';
+    joyVec.x = dx / maxR;
+    joyVec.y = dy / maxR;
+  }
+
+  joyBase.addEventListener('pointerdown', function (e) {
+    joyTouchId = e.pointerId;
+    joyBase.setPointerCapture(e.pointerId);
+    updateJoy(e.clientX, e.clientY);
+  });
+  joyBase.addEventListener('pointermove', function (e) {
+    if (e.pointerId === joyTouchId) {
+      updateJoy(e.clientX, e.clientY);
+    }
+  });
+  joyBase.addEventListener('pointerup', function (e) {
+    if (e.pointerId === joyTouchId) {
+      joyTouchId = null;
+      joyVec.x = 0;
+      joyVec.y = 0;
+      joyKnob.style.transform = 'translate(0px, 0px)';
+    }
+  });
+  joyBase.addEventListener('pointercancel', function (e) {
+    if (e.pointerId === joyTouchId) {
+      joyTouchId = null;
+      joyVec.x = 0;
+      joyVec.y = 0;
+      joyKnob.style.transform = 'translate(0px, 0px)';
+    }
+  });
+
+  // 遊戲邏輯更新
+  function update(dt) {
+    matchSeconds += dt;
+    const mm = String(Math.floor(matchSeconds / 60)).padStart(2, '0');
+    const ss = String(Math.floor(matchSeconds % 60)).padStart(2, '0');
+    timerEl.textContent = mm + ':' + ss;
+
+    flashAlpha = Math.max(0, flashAlpha - dt * 3);
+    ball.fireTime = Math.max(0, ball.fireTime - dt);
+    ball.elecTime = Math.max(0, ball.elecTime - dt);
+
+    if (autoMode && !currentDisaster) {
+      autoCooldown -= dt;
+      if (autoCooldown <= 0) {
+        const types = Object.keys(NAMES);
+        setDisaster(types[Math.floor(Math.random() * types.length)], 11);
+        autoCooldown = 5;
+      }
+    }
+    if (currentDisaster) {
+      disasterTimer -= dt;
+      if (disasterTimer <= 0) {
+        setDisaster(null);
+      }
+    }
+
+    let ix = joyVec.x;
+    let iy = joyVec.y;
+    if (keys['KeyW'] || keys['ArrowUp']) iy -= 1;
+    if (keys['KeyS'] || keys['ArrowDown']) iy += 1;
+    if (keys['KeyA'] || keys['ArrowLeft']) ix -= 1;
+    if (keys['KeyD'] || keys['ArrowRight']) ix += 1;
+    const ilen = Math.hypot(ix, iy);
+    if (ilen > 1) {
+      ix /= ilen;
+      iy /= ilen;
+    }
+
+    for (let idx = 0; idx < players.length; idx++) {
+      const p = players[idx];
+      if (p.stun > 0) {
+        p.stun -= dt;
+        p.vx *= 0.9;
+        p.vy *= 0.9;
+      } else if (idx === activeIdx) {
+        const isBlizzard = currentDisaster === 'BLIZZARD';
+        const speed = isBlizzard ? 140 : 195;
+        const inertia = isBlizzard ? 0.85 : 0.45;
+        const gain = 1 - inertia;
+        p.vx = p.vx * inertia + ix * speed * gain;
+        p.vy = p.vy * inertia + iy * speed * gain;
+      } else {
+        const dBall = Math.hypot(ball.x - p.x, ball.y - p.y);
+        const chase = (!p.isGK && dBall < 140) || (p.isGK && Math.abs(ball.x - p.homeX) < 120);
+        const tx = chase ? ball.x : p.homeX + (ball.x - W / 2) * 0.15;
+        const ty = chase ? ball.y : p.homeY + (ball.y - H / 2) * 0.12;
+        const ang = Math.atan2(ty - p.y, tx - p.x);
+        const sp = p.isGK ? 120 : 135;
+        p.vx = Math.cos(ang) * sp;
+        p.vy = Math.sin(ang) * sp;
+      }
+
+      if (currentDisaster === 'HEAVY_RAIN') {
+        for (let k = 0; k < puddles.length; k++) {
+          const pd = puddles[k];
+          if (Math.hypot(p.x - pd.x, p.y - pd.y) < pd.r) {
+            p.vx *= 0.45;
+            p.vy *= 0.45;
+          }
+        }
+      }
+
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.x = Math.max(20, Math.min(W - 20, p.x));
+      p.y = Math.max(20, Math.min(H - 20, p.y));
+
+      if (currentDisaster === 'FAULT_LINE') {
+        resolvePlayerFaultCollision(p, false);
+      }
+
+      const dx = ball.x - p.x;
+      const dy = ball.y - p.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist < p.r + ball.r && dist > 0.1) {
+        ball.vx += (dx / dist) * 230;
+        ball.vy += (dy / dist) * 230;
+      }
+    }
+
+    shakeX = 0;
+    shakeY = 0;
+
+    if (currentDisaster === 'BLIZZARD') {
+      ball.vx *= 0.94;
+      ball.vy *= 0.94;
+      for (let i = 0; i < particles.length; i++) {
+        const pt = particles[i];
+        pt.x -= 130 * dt;
+        pt.y += pt.s * dt;
+        if (pt.y > H) { pt.y = -5; pt.x = Math.random() * W; }
+        if (pt.x < 0) pt.x = W;
+      }
+    } else if (currentDisaster === 'HEAVY_RAIN') {
+      for (let i = 0; i < particles.length; i++) {
+        const pt = particles[i];
+        pt.x -= 90 * dt;
+        pt.y += pt.s * dt;
+        if (pt.y > H) { pt.y = -5; pt.x = Math.random() * W; }
+        if (pt.x < 0) pt.x = W;
+      }
+      for (let k = 0; k < puddles.length; k++) {
+        const pd = puddles[k];
+        if (Math.hypot(ball.x - pd.x, ball.y - pd.y) < pd.r) {
+          ball.vx *= 0.78;
+          ball.vy *= 0.78;
+        }
+      }
+    } else if (currentDisaster === 'TORNADO') {
+      for (let tIdx = 0; tIdx < tornadoes.length; tIdx++) {
+        const t = tornadoes[tIdx];
+        t.x += t.vx * dt;
+        t.y += t.vy * dt;
+        t.angle += dt * 10;
+        if (t.x < 70 || t.x > W - 70) t.vx *= -1;
+        if (t.y < 70 || t.y > H - 70) t.vy *= -1;
+
+        const targets = [ball].concat(players);
+        for (let m = 0; m < targets.length; m++) {
+          const obj = targets[m];
+          const dx = t.x - obj.x;
+          const dy = t.y - obj.y;
+          const d = Math.hypot(dx, dy);
+          if (d < 155 && d > 2) {
+            obj.vx += ((dx / d) * 680 + (-dy / d) * 560) * dt;
+            obj.vy += ((dy / d) * 680 + (dx / d) * 560) * dt;
+          }
+        }
+      }
+      for (let i = 0; i < tornadoDebris.length; i++) {
+        const db = tornadoDebris[i];
+        db.ang += db.speed * dt;
+        db.height = (db.height + dt * 55) % 105;
+      }
+    } else if (currentDisaster === 'GALE_17') {
+      ball.vx += windDir * 560 * dt;
+      for (let i = 0; i < players.length; i++) {
+        players[i].vx += windDir * 110 * dt;
+      }
+    } else if (currentDisaster === 'LIGHTNING') {
+      if (Math.random() < 0.055) {
+        const target = Math.random() < 0.4 ? ball : players[Math.floor(Math.random() * players.length)];
+        const bx = target.x + (Math.random() - 0.5) * 70;
+        const by = target.y + (Math.random() - 0.5) * 70;
+        bolt = { x: bx, y: by, life: 0.22 };
+        flashAlpha = 0.75;
+        for (let i = 0; i < players.length; i++) {
+          const p = players[i];
+          if (Math.hypot(p.x - bx, p.y - by) < 55) {
+            p.stun = 1.4;
+            p.vx += (p.x - bx) * 6;
+            p.vy += (p.y - by) * 6;
+          }
+        }
+        if (Math.hypot(ball.x - bx, ball.y - by) < 60) {
+          ball.elecTime = 3;
+          ball.vx += (Math.random() - 0.5) * 700;
+          ball.vy += (Math.random() - 0.5) * 700;
+        }
+      }
+      if (bolt) {
+        bolt.life -= dt;
+        if (bolt.life <= 0) bolt = null;
+      }
+    } else if (currentDisaster === 'EARTHQUAKE') {
+      shakeX = (Math.random() - 0.5) * 24;
+      shakeY = (Math.random() - 0.5) * 24;
+      ball.vx += (Math.random() - 0.5) * 550 * dt;
+      ball.vy += (Math.random() - 0.5) * 550 * dt;
+      for (let i = 0; i < players.length; i++) {
+        players[i].x += (Math.random() - 0.5) * 5;
+        players[i].y += (Math.random() - 0.5) * 5;
+      }
+    } else if (currentDisaster === 'FIRE') {
+      for (let k = 0; k < fires.length; k++) {
+        const f = fires[k];
+        if (Math.hypot(ball.x - f.x, ball.y - f.y) < f.r + ball.r) {
+          ball.fireTime = 3;
+          ball.vx *= 1.15;
+          ball.vy *= 1.15;
+        }
+        for (let i = 0; i < players.length; i++) {
+          const p = players[i];
+          const dx = p.x - f.x;
+          const dy = p.y - f.y;
+          const d = Math.hypot(dx, dy);
+          if (d < f.r + p.r && d > 0.1) {
+            p.stun = 0.8;
+            p.x += (dx / d) * 14;
+            p.y += (dy / d) * 14;
+          }
+        }
+      }
+    } else if (currentDisaster === 'HIGH_TIDE') {
+      wavePhase += dt * 3;
+      tideLevel = Math.min(H * 0.92, tideLevel + 180 * dt);
+      const push = Math.sin(wavePhase) * 260;
+      ball.vx += push * dt;
+      ball.vy -= 90 * dt;
+      for (let i = 0; i < players.length; i++) {
+        players[i].x += push * 0.35 * dt;
+      }
+    } else if (currentDisaster === 'FAULT_LINE') {
+      if (Math.abs(ball.x - W / 2) < FAULT_HALF) {
+        ball.x = Math.random() > 0.5 ? W * 0.25 : W * 0.75;
+        ball.y = H / 2;
+        ball.vx = 0;
+        ball.vy = 0;
+      }
+    }
+
+    ball.x += ball.vx * dt;
+    ball.y += ball.vy * dt;
+    ball.vx *= 0.985;
+    ball.vy *= 0.985;
+
+    if (ball.y < 14 || ball.y > H - 14) {
+      ball.vy *= -0.8;
+      ball.y = Math.max(14, Math.min(H - 14, ball.y));
+    }
+
+    const inGoalY = ball.y > H * 0.34 && ball.y < H * 0.66;
+    if (ball.x < 12) {
+      if (inGoalY) {
+        scoreRed++;
+        scoreRedEl.textContent = String(scoreRed);
+        resetPositions();
+      } else {
+        ball.vx *= -0.8;
+        ball.x = 12;
+      }
+    }
+    if (ball.x > W - 12) {
+      if (inGoalY) {
+        scoreBlue++;
+        scoreBlueEl.textContent = String(scoreBlue);
+        resetPositions();
+      } else {
+        ball.vx *= -0.8;
+        ball.x = W - 12;
+      }
+    }
+  }
+
+  // 主繪圖函式
+  function draw() {
+    ctx.save();
+    ctx.translate(shakeX, shakeY);
+
+    // 1. 草皮深淺條紋
+    for (let i = 0; i < 12; i++) {
+      ctx.fillStyle = i % 2 === 0 ? '#15803d' : '#166534';
+      ctx.fillRect(i * (W / 12), 0, W / 12 + 1, H);
+    }
+
+    // 2. 白色邊線、中線、中圈、左右禁區
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(10, 10, W - 20, H - 20);
+
+    ctx.beginPath();
+    ctx.moveTo(W / 2, 10);
+    ctx.lineTo(W / 2, H - 10);
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(W / 2, H / 2, 68, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.strokeRect(10, H * 0.24, 110, H * 0.52);
+    ctx.strokeRect(W - 120, H * 0.24, 110, H * 0.52);
+
+    // 3. 左右球門
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
+    ctx.fillRect(0, H * 0.34, 10, H * 0.32);
+    ctx.fillRect(W - 10, H * 0.34, 10, H * 0.32);
+
+    // 4. 地面型災難繪製
+    if (currentDisaster === 'HEAVY_RAIN') {
+      ctx.fillStyle = 'rgba(30, 144, 255, 0.45)';
+      for (let i = 0; i < puddles.length; i++) {
+        const p = puddles[i];
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    if (currentDisaster === 'FAULT_LINE') {
+      ctx.fillStyle = '#09090b';
+      ctx.fillRect(W / 2 - FAULT_HALF, 0, FAULT_WIDTH, H);
+      ctx.strokeStyle = '#71717a';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(W / 2 - FAULT_HALF, 0, FAULT_WIDTH, H);
+      ctx.strokeStyle = 'rgba(239, 68, 68, 0.35)';
+      ctx.lineWidth = 2;
+      for (let y = 0; y < H; y += 28) {
+        ctx.beginPath();
+        ctx.moveTo(W / 2 - FAULT_HALF, y);
+        ctx.lineTo(W / 2 + FAULT_HALF, y + 18);
+        ctx.stroke();
+      }
+    }
+    if (currentDisaster === 'EARTHQUAKE') {
+      ctx.strokeStyle = '#1c1917';
+      ctx.lineWidth = 4;
+      for (let i = 0; i < cracks.length; i++) {
+        const c = cracks[i];
+        ctx.beginPath();
+        ctx.moveTo(c.x, c.y);
+        ctx.lineTo(c.x + Math.cos(c.ang) * c.len, c.y + Math.sin(c.ang) * c.len);
+        ctx.stroke();
+      }
+    }
+    if (currentDisaster === 'FIRE') {
+      for (let i = 0; i < fires.length; i++) {
+        const f = fires[i];
+        ctx.fillStyle = 'rgba(249, 115, 22, 0.8)';
+        ctx.beginPath();
+        ctx.arc(f.x, f.y, f.r + Math.sin(Date.now() * 0.02) * 5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = 'rgba(253, 224, 71, 0.9)';
+        ctx.beginPath();
+        ctx.arc(f.x, f.y, f.r * 0.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    // 5. 繪製 22 名球員
+    for (let idx = 0; idx < players.length; idx++) {
+      const p = players[idx];
+      if (idx === activeIdx) {
+        ctx.strokeStyle = '#fde047';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r + 5, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.fillStyle = p.isGK
+        ? (p.team === 'blue' ? '#06b6d4' : '#f59e0b')
+        : (p.team === 'blue' ? '#2563eb' : '#dc2626');
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 10px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(String(p.num), p.x, p.y);
+
+      if (p.stun > 0) {
+        ctx.fillStyle = '#fde047';
+        ctx.font = 'bold 14px sans-serif';
+        ctx.fillText('⚡', p.x, p.y - 18);
+      }
+    }
+
+    // 6. 繪製足球
+    ctx.fillStyle = ball.fireTime > 0 ? '#f97316' : (ball.elecTime > 0 ? '#fef08a' : '#ffffff');
+    ctx.beginPath();
+    ctx.arc(ball.x, ball.y, ball.r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#000000';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    // 7. 上層災難特效
+    if (currentDisaster === 'BLIZZARD') {
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.42)';
+      ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = '#ffffff';
+      for (let i = 0; i < particles.length; i++) {
+        const pt = particles[i];
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else if (currentDisaster === 'HEAVY_RAIN') {
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.25)';
+      ctx.fillRect(0, 0, W, H);
+      ctx.strokeStyle = 'rgba(186, 230, 253, 0.75)';
+      ctx.lineWidth = 1.5;
+      for (let i = 0; i < particles.length; i++) {
+        const pt = particles[i];
+        ctx.beginPath();
+        ctx.moveTo(pt.x, pt.y);
+        ctx.lineTo(pt.x - 5, pt.y + 15);
+        ctx.stroke();
+      }
+    } else if (currentDisaster === 'TORNADO') {
+      const nowRot = Date.now() * 0.012;
+      for (let tIdx = 0; tIdx < tornadoes.length; tIdx++) {
+        const t = tornadoes[tIdx];
+
+        ctx.save();
+        // 外圍紅色虛線警戒圈
+        ctx.strokeStyle = 'rgba(248, 113, 113, 0.65)';
+        ctx.lineWidth = 2;
+        ctx.setLineDash([8, 6]);
+        ctx.beginPath();
+        ctx.arc(t.x, t.y, 140, nowRot * 0.3, nowRot * 0.3 + Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // 底部深灰旋轉陰影圈
+        const shadowGrad = ctx.createRadialGradient(t.x, t.y, 4, t.x, t.y, 58);
+        shadowGrad.addColorStop(0, 'rgba(15, 23, 42, 0.85)');
+        shadowGrad.addColorStop(0.6, 'rgba(51, 65, 85, 0.45)');
+        shadowGrad.addColorStop(1, 'rgba(15, 23, 42, 0)');
+        ctx.fillStyle = shadowGrad;
+        ctx.beginPath();
+        ctx.ellipse(t.x, t.y, 58, 34, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 多層漸寬灰白旋轉漏斗氣流弧線
+        const layers = 10;
+        for (let i = 0; i < layers; i++) {
+          const ratio = i / (layers - 1);
+          const layerY = t.y - i * 10;
+          const rx = 14 + ratio * 52;
+          const ry = 8 + ratio * 22;
+          const wobbleX = Math.sin(nowRot + i * 0.7) * (3 + ratio * 8);
+          const alpha = 0.85 - ratio * 0.45;
+
+          ctx.fillStyle = 'rgba(226, 232, 240, ' + (alpha * 0.28) + ')';
+          ctx.beginPath();
+          ctx.ellipse(t.x + wobbleX, layerY, rx, ry, 0, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.strokeStyle = i % 2 === 0
+            ? 'rgba(255, 255, 255, ' + alpha + ')'
+            : 'rgba(148, 163, 184, ' + alpha + ')';
+          ctx.lineWidth = 2.5 + ratio * 2.5;
+          ctx.beginPath();
+          ctx.ellipse(t.x + wobbleX, layerY, rx, ry, 0, nowRot + i * 0.8, nowRot + i * 0.8 + Math.PI * 1.45);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      // 飛舞的草屑與白色碎屑粒子
+      for (let i = 0; i < tornadoDebris.length; i++) {
+        const db = tornadoDebris[i];
+        const t = tornadoes[db.tIdx];
+        const px = t.x + Math.cos(db.ang) * (db.dist * (0.45 + db.height / 140));
+        const py = t.y - db.height + Math.sin(db.ang) * (db.dist * 0.28);
+        ctx.fillStyle = db.color;
+        ctx.beginPath();
+        ctx.arc(px, py, db.size, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else if (currentDisaster === 'GALE_17') {
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.5)';
+      ctx.lineWidth = 2;
+      for (let i = 0; i < 14; i++) {
+        const y = (i / 14) * H + 15;
+        const x = ((Date.now() * 1.1 * windDir + i * 120) % W + W) % W;
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(x + windDir * 80, y);
+        ctx.stroke();
+      }
+    } else if (currentDisaster === 'HIGH_TIDE') {
+      ctx.fillStyle = 'rgba(2, 132, 199, 0.55)';
+      ctx.fillRect(0, H - tideLevel, W, tideLevel);
+      ctx.fillStyle = 'rgba(224, 242, 254, 0.78)';
+      ctx.fillRect(0, H - tideLevel, W, 6);
+    } else if (currentDisaster === 'LIGHTNING' && bolt) {
+      ctx.strokeStyle = '#fef08a';
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.moveTo(bolt.x, 0);
+      ctx.lineTo(bolt.x - 18, bolt.y * 0.45);
+      ctx.lineTo(bolt.x + 14, bolt.y * 0.7);
+      ctx.lineTo(bolt.x, bolt.y);
+      ctx.stroke();
+    }
+
+    if (flashAlpha > 0) {
+      ctx.fillStyle = 'rgba(255, 255, 255, ' + flashAlpha + ')';
+      ctx.fillRect(0, 0, W, H);
+    }
+
+    ctx.restore();
+  }
+
+  let lastTime = performance.now();
+  function loop(now) {
+    const dt = Math.min(0.05, (now - lastTime) / 1000);
+    lastTime = now;
+    update(dt);
+    draw();
+    requestAnimationFrame(loop);
+  }
+
+  draw();
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
+```
